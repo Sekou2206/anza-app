@@ -195,3 +195,15 @@ L’accueil propose aussi d’inviter son équipe, et les écrans de formule rap
 
 * Les fonds alternés des carrousels suivent maintenant la charte (couleur douce) au lieu d’un blanc fixe.
 * Nouveau fond « Mes couleurs » dans Stories et Carrousels : fond, fond alterné et couleur des détails au choix, ou en un clic depuis les couleurs de la charte. « Revenir » remet la charte.
+
+## Version 21 : texte libre sur les stories et carrousels
+
+Un bloc « Texte » regroupe tout, comme sur Instagram :
+
+* Place du texte : en haut, au milieu ou en bas, aligné à gauche, au centre ou à droite. Une image peut avoir sa propre place (crayon de l’image).
+* Police, taille et couleur du titre.
+* Taille et couleur du texte, séparées du titre.
+* Fond derrière le texte : aucun, voile sombre, ou surligné ligne par ligne avec la couleur de son choix.
+* Assombrir la photo, et « Réinitialiser » pour tout remettre par défaut.
+
+Les textes trop longs sont réduits puis coupés proprement sur l’image téléchargée.

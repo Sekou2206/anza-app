@@ -99,19 +99,37 @@ function drawCard(f, i, n, o) {
     if (o.logoImg && i === 0 && lay !== 'moitie') { drawContain(x, o.logoImg, W - pad - 96, H - 130, 96, 80); areaBot = H - 170; }
   }
   if (o.logoImg && story && lay !== 'photo' && lay !== 'moitie' && i === n - 1) drawContain(x, o.logoImg, W / 2 - 60, areaTop - 20, 120, 100);
-  const maxW = W - pad * 2, subTxt = story ? f.s : f.p, cta = story ? f.c : '';
-  const subPx = story ? 46 : 40, subLh = story ? 62 : 56;
-  x.font = `500 ${subPx}px Inter, sans-serif`; const sub = subTxt ? wrapLines(x, subTxt, maxW) : [];
-  const ctaH = cta ? 170 : 0, subH = sub.length * subLh + (sub.length ? 34 : 0);
-  const room = Math.max(160, areaBot - areaTop - subH - ctaH);
-  const T = fitTitle(x, f.t || '', maxW, room, story ? 104 : (n === 1 ? 104 : 92), story ? 58 : 52, 1.06);
-  const lh = T.px * 1.06;
-  let y = areaBot - ctaH - subH - T.lines.length * lh;
-  if (lay === 'texte') y = Math.max(y, areaTop);
-  x.fillStyle = o.ink || fg; if (lay === 'photo') { x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 18; }
-  x.font = titleFont(T.px); T.lines.forEach(l => { y += lh; x.fillText(l, pad, y - lh * .18); });
-  x.font = `500 ${subPx}px Inter, sans-serif`; x.globalAlpha = .92; y += sub.length ? 22 : 0; sub.forEach(l => { y += subLh; x.fillText(l, pad, y); });
-  x.globalAlpha = 1; x.shadowBlur = 0;
+  const vpos = ['haut', 'milieu', 'bas'].includes(f.vpos) ? f.vpos : (o.vpos || 'bas');
+  const align = ['left', 'center', 'right'].includes(f.align) ? f.align : (o.align || 'left');
+  const tsc = o.tsc || 1, ssc = o.ssc || 1, box = o.tbg || '';
+  const boxPad = box ? 28 : 0, maxW = W - pad * 2 - boxPad * 2, subTxt = story ? f.s : f.p, cta = story ? f.c : '';
+  const freeTop = lay === 'photo' || lay === 'texte' ? (story ? 260 : 210) : areaTop;
+  const zoneTop = vpos === 'bas' && lay === 'photo' ? areaTop : freeTop;
+  const ctaH = cta ? 170 : 0, zone = areaBot - ctaH - zoneTop;
+  let subPx = Math.round((story ? 46 : 40) * ssc), sub = [];
+  for (; ; subPx -= 2) { x.font = `500 ${subPx}px Inter, sans-serif`; sub = subTxt ? wrapLines(x, subTxt, maxW) : []; if (sub.length * subPx * 1.35 <= zone * .5 || subPx <= 26) break; }
+  const subLh = Math.round(subPx * 1.35), maxSub = Math.max(1, Math.floor(zone * .55 / subLh));
+  if (sub.length > maxSub) { sub = sub.slice(0, maxSub); sub[maxSub - 1] = sub[maxSub - 1].replace(/\s*\S*$/, '') + '…'; }
+  const subH = sub.length * subLh + (sub.length ? 22 + 12 : 0);
+  const room = Math.max(160, zone - subH - boxPad * 2);
+  const T = fitTitle(x, f.t || '', maxW, room, Math.round((story ? 104 : (n === 1 ? 104 : 92)) * tsc), Math.round((story ? 58 : 52) * Math.min(1, tsc)), 1.06);
+  const lh = T.px * 1.06, blockH = T.lines.length * lh + subH + boxPad * 2;
+  let y0 = vpos === 'haut' ? freeTop : vpos === 'milieu' ? freeTop + (areaBot - ctaH - freeTop - blockH) / 2 : areaBot - ctaH - blockH;
+  if (lay === 'texte' || lay === 'cadre' || lay === 'moitie') y0 = Math.max(y0, freeTop);
+  const tx = align === 'center' ? W / 2 : align === 'right' ? W - pad - boxPad : pad + boxPad;
+  const titleCol = o.ink || (box === 'bloc' ? readableOn(o.hl || st.brand.accent) : fg), bodyCol = o.ink2 || o.ink || (box === 'bloc' ? readableOn(o.hl || st.brand.accent) : fg);
+  const widths = []; x.font = titleFont(T.px); T.lines.forEach(l => widths.push(x.measureText(l).width)); x.font = `500 ${subPx}px Inter, sans-serif`; sub.forEach(l => widths.push(x.measureText(l).width));
+  if (box === 'voile') {
+    const bw = Math.max(...widths, 10) + boxPad * 2, bx = align === 'center' ? W / 2 - bw / 2 : align === 'right' ? W - pad - bw : pad;
+    x.fillStyle = 'rgba(0,0,0,.5)'; roundRect(x, bx, y0, bw, blockH, 30); x.fill();
+  }
+  const hl = (lx, ly, w, h) => { if (box !== 'bloc') return; const bx = align === 'center' ? lx - w / 2 : align === 'right' ? lx - w : lx; x.save(); x.shadowBlur = 0; x.fillStyle = o.hl || st.brand.accent; roundRect(x, bx - 16, ly, w + 32, h, 14); x.fill(); x.restore(); };
+  let y = y0 + boxPad; x.textAlign = align;
+  const shadow = lay === 'photo' && box !== 'bloc' && box !== 'voile';
+  x.font = titleFont(T.px); T.lines.forEach((l, k) => { hl(tx, y + 4, widths[k], lh + 2); x.fillStyle = titleCol; if (shadow) { x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 18; } y += lh; x.fillText(l, tx, y - lh * .18); x.shadowBlur = 0; });
+  x.font = `500 ${subPx}px Inter, sans-serif`; y += sub.length ? 22 : 0;
+  sub.forEach((l, k) => { hl(tx, y + 6, widths[T.lines.length + k], subLh + 2); x.fillStyle = bodyCol; x.globalAlpha = box === 'bloc' ? 1 : .94; if (shadow) { x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 14; } y += subLh; x.fillText(l, tx, y - subLh * .22); x.shadowBlur = 0; x.globalAlpha = 1; });
+  x.textAlign = 'left';
   if (cta) { const by = H - 300; x.fillStyle = lay === 'photo' ? st.brand.accent : c.cb; roundRect(x, pad, by, W - pad * 2, 124, 62); x.fill(); x.fillStyle = lay === 'photo' ? readableOn(st.brand.accent) : c.cf; x.font = '700 46px Inter, sans-serif'; x.textAlign = 'center'; x.fillText(String(cta).slice(0, 34), W / 2, by + 78); x.textAlign = 'left'; }
   return cv.toDataURL('image/png');
 }

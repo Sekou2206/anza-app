@@ -42,29 +42,67 @@ const HEX = /^#[0-9a-f]{6}$/i;
 function textOpts(d, kind) {
   const u = d.cust || {}, cust = {};
   ['bg', 'bg2', 'acc'].forEach(k => { if (HEX.test(u[k] || '')) cust[k] = u[k]; });
-  return { font: FONTS[d.font] ? d.font : '', ink: HEX.test(d.ink || '') ? d.ink : '', dim: typeof d.dim === 'number' && d.dim >= 0 && d.dim <= .7 ? d.dim : (kind === 'story' ? .35 : .15), cust };
+  const num = (v, lo, hi, def) => typeof v === 'number' && v >= lo && v <= hi ? v : def;
+  return {
+    font: FONTS[d.font] ? d.font : '', ink: HEX.test(d.ink || '') ? d.ink : '', ink2: HEX.test(d.ink2 || '') ? d.ink2 : '',
+    dim: num(d.dim, 0, .7, kind === 'story' ? .35 : .15), tsc: num(d.tsc, .6, 1.6, 1), ssc: num(d.ssc, .6, 1.5, 1),
+    vpos: ['haut', 'milieu', 'bas'].includes(d.vpos) ? d.vpos : 'bas', align: ['left', 'center', 'right'].includes(d.align) ? d.align : 'left',
+    tbg: ['voile', 'bloc'].includes(d.tbg) ? d.tbg : '', hl: HEX.test(d.hl || '') ? d.hl : '', cust
+  };
+}
+function textColors(o) {
+  const t = o.ink || (o.tbg === 'voile' ? '#FFFFFF' : o.tbg === 'bloc' ? readableOn(o.hl || st.brand.accent) : '');
+  return { t, b: o.ink2 || t };
+}
+function tileClass(d, kind, f) {
+  const o = textOpts(d, kind), vp = ['haut', 'milieu', 'bas'].includes(f.vpos) ? f.vpos : o.vpos, al = ['left', 'center', 'right'].includes(f.align) ? f.align : o.align;
+  return ` vp-${vp} al-${al}${o.tbg ? ' tb-' + o.tbg : ''}`;
 }
 function tileVars(d, kind) {
-  const o = textOpts(d, kind), f = fontOf(o.font);
-  return `--tf:${f.css};--tw:${f.w};--dim:${o.dim};${o.ink ? `--ti:${o.ink};` : ''}`;
+  const o = textOpts(d, kind), f = fontOf(o.font), c = textColors(o);
+  return `--tf:${f.css};--tw:${f.w};--dim:${o.dim};--tsc:${o.tsc};--ssc:${o.ssc};--hl:${o.hl || st.brand.accent};${c.t ? `--ti:${c.t};` : ''}${c.b ? `--tb:${c.b};` : ''}`;
 }
+function swatchRow(k, field, cur, extra) {
+  const b = st.brand;
+  const list = [['', extra || 'Auto'], ['#FFFFFF', 'Blanc'], ['#0A1020', 'Noir'], [b.primary, 'Principale'], [b.accent, 'Accent'], [b.soft, 'Douce']].filter((x, i, a) => !x[0] || (HEX.test(x[0]) && a.findIndex(y => (y[0] || '').toLowerCase() === x[0].toLowerCase()) === i));
+  const other = cur && !list.some(x => x[0].toLowerCase() === cur.toLowerCase());
+  return `<div class="inkpick">${list.map(([v, l]) => `<button class="${(cur || '').toLowerCase() === v.toLowerCase() ? 'on' : ''}" data-a="txtSet" data-k="${k}" data-f="${field}" data-v="${v}" title="${l}">${v ? `<i style="background:${v}"></i>` : '<i class="auto"></i>'}<small>${l}</small></button>`).join('')}
+    <label class="inkcustom${other ? ' on' : ''}" title="Autre couleur"><input type="color" value="${cur || '#FFFFFF'}" data-c="txtPick" data-k="${k}" data-f="${field}" aria-label="Autre couleur"><small>Autre</small></label></div>`;
+}
+function txtSeg(k, field, cur, opts) { return `<div class="seg">${opts.map(([v, l, t]) => `<button class="${cur === v ? 'on' : ''}" data-a="txtSet" data-k="${k}" data-f="${field}" data-v="${v}"${t ? ` aria-label="${t}" title="${t}"` : ''}>${l}</button>`).join('')}</div>`; }
+const ALIGN_IC = {
+  left: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h14"/></svg>',
+  center: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M5 18h14"/></svg>',
+  right: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M10 12h10M6 18h14"/></svg>'
+};
 function textPanel(d, k) {
   const o = textOpts(d, k), b = st.brand, hasPhoto = (d.frames || d.slides).some(f => f.img && (f.lay || 'photo') === 'photo');
-  const inks = [['', 'Auto'], ['#FFFFFF', 'Blanc'], ['#0A1020', 'Noir'], [b.primary, 'Principale'], [b.accent, 'Accent'], [b.soft, 'Douce']].filter((x, i, a) => !x[0] || a.findIndex(y => (y[0] || '').toLowerCase() === x[0].toLowerCase()) === i);
-  return `<div class="field"><label>Typographie</label><div class="fontpick">
-      <button class="${!o.font ? 'on' : ''}" data-a="studioFont" data-k="${k}" data-v=""><span style="font-family:${fontOf(b.font).css};font-weight:${fontOf(b.font).w}">Aa</span><small>Charte</small></button>
-      ${Object.entries(FONTS).map(([key, f]) => `<button class="${o.font === key ? 'on' : ''}" data-a="studioFont" data-k="${k}" data-v="${key}"><span style="font-family:${f.css};font-weight:${f.w}">Aa</span><small>${f.label}</small></button>`).join('')}</div></div>
-    <div class="field"><label>Couleur du texte</label><div class="inkpick">
-      ${inks.map(([v, l]) => `<button class="${(o.ink || '').toLowerCase() === v.toLowerCase() ? 'on' : ''}" data-a="studioInk" data-k="${k}" data-v="${v}" title="${l}">${v ? `<i style="background:${v}"></i>` : '<i class="auto"></i>'}<small>${l}</small></button>`).join('')}
-      <label class="inkcustom" title="Autre couleur"><input type="color" value="${o.ink || '#FFFFFF'}" data-c="studioInkPick" data-k="${k}" aria-label="Choisir une autre couleur de texte"><small>Autre</small></label></div></div>
-    <div class="field"><label for="dim-${k}">Assombrir la photo <small id="dimv-${k}">${Math.round(o.dim * 100)} %</small></label><input type="range" id="dim-${k}" class="dimrange" min="0" max="70" step="5" value="${Math.round(o.dim * 100)}" data-i="studioDim" data-c="studioDimSave" data-k="${k}"><small>${hasPhoto ? 'Plus la photo est sombre, plus votre texte ressort.' : 'S’applique aux photos en plein cadre.'}</small></div>`;
+  const pct = v => Math.round(v * 100);
+  return `<div class="txtpanel"><div class="txtpanel-h"><b>Texte</b><button class="btn ghost sm" data-a="txtReset" data-k="${k}">Réinitialiser</button></div>
+    <div class="field"><label>Place du texte</label><div class="row" style="gap:8px;flex-wrap:wrap">${txtSeg(k, 'vpos', o.vpos, [['haut', 'En haut'], ['milieu', 'Au milieu'], ['bas', 'En bas']])}${txtSeg(k, 'align', o.align, [['left', ALIGN_IC.left, 'Aligner à gauche'], ['center', ALIGN_IC.center, 'Centrer'], ['right', ALIGN_IC.right, 'Aligner à droite']])}</div><small>Pour changer une seule image, touchez son crayon.</small></div>
+    <div class="field"><label>Police du titre</label><div class="fontpick">
+      <button class="${!o.font ? 'on' : ''}" data-a="txtSet" data-k="${k}" data-f="font" data-v=""><span style="font-family:${fontOf(b.font).css};font-weight:${fontOf(b.font).w}">Aa</span><small>Charte</small></button>
+      ${Object.entries(FONTS).map(([key, f]) => `<button class="${o.font === key ? 'on' : ''}" data-a="txtSet" data-k="${k}" data-f="font" data-v="${key}"><span style="font-family:${f.css};font-weight:${f.w}">Aa</span><small>${f.label}</small></button>`).join('')}</div></div>
+    <div class="field"><label for="tsc-${k}">Taille du titre <small id="tscv-${k}">${pct(o.tsc)} %</small></label><input type="range" id="tsc-${k}" class="dimrange" min="60" max="160" step="5" value="${pct(o.tsc)}" data-i="txtRange" data-c="txtRangeSave" data-k="${k}" data-f="tsc"></div>
+    <div class="field"><label>Couleur du titre</label>${swatchRow(k, 'ink', o.ink)}</div>
+    <div class="field"><label for="ssc-${k}">Taille du texte <small id="sscv-${k}">${pct(o.ssc)} %</small></label><input type="range" id="ssc-${k}" class="dimrange" min="60" max="150" step="5" value="${pct(o.ssc)}" data-i="txtRange" data-c="txtRangeSave" data-k="${k}" data-f="ssc"></div>
+    <div class="field"><label>Couleur du texte</label>${swatchRow(k, 'ink2', o.ink2, 'Comme le titre')}</div>
+    <div class="field"><label>Fond derrière le texte</label>${txtSeg(k, 'tbg', o.tbg, [['', 'Aucun'], ['voile', 'Voile sombre'], ['bloc', 'Surligné']])}${o.tbg === 'bloc' ? `<div style="margin-top:10px">${swatchRow(k, 'hl', o.hl, 'Accent')}</div>` : ''}<small>Le surligné met chaque ligne sur un bandeau de couleur, comme sur Instagram.</small></div>
+    <div class="field"><label for="dim-${k}">Assombrir la photo <small id="dimv-${k}">${pct(o.dim)} %</small></label><input type="range" id="dim-${k}" class="dimrange" min="0" max="70" step="5" value="${pct(o.dim)}" data-i="txtRange" data-c="txtRangeSave" data-k="${k}" data-f="dim"><small>${hasPhoto ? 'Plus la photo est sombre, plus votre texte ressort.' : 'S’applique aux photos en plein cadre.'}</small></div></div>`;
 }
+const TXT_FIELDS = { font: v => !v || !!FONTS[v], ink: v => !v || HEX.test(v), ink2: v => !v || HEX.test(v), hl: v => !v || HEX.test(v), vpos: v => ['haut', 'milieu', 'bas'].includes(v), align: v => ['left', 'center', 'right'].includes(v), tbg: v => ['', 'voile', 'bloc'].includes(v) };
+A.txtSet = el => {
+  const f = el.dataset.f, v = el.dataset.v; if (!TXT_FIELDS[f] || !TXT_FIELDS[f](v)) return;
+  const d = studioDraft(el.dataset.k); d[f] = v; save();
+  if (f === 'font' && FONTS[v] && document.fonts) document.fonts.load(`${FONTS[v].w} 40px "${FONTS[v].family}"`).then(refresh, refresh);
+  refresh();
+};
+C.txtPick = el => { const f = el.dataset.f; if (!['ink', 'ink2', 'hl'].includes(f) || !HEX.test(el.value)) return; const d = studioDraft(el.dataset.k); d[f] = el.value; save(); refresh(); };
+const RANGE = { dim: [0, 70, '--dim'], tsc: [60, 160, '--tsc'], ssc: [60, 150, '--ssc'] };
+I.txtRange = el => { const r = RANGE[el.dataset.f]; if (!r) return; const v = Math.max(r[0], Math.min(r[1], +el.value || 0)) / 100; $$(el.dataset.k === 'story' ? '.frames .frame' : '.slides .slide').forEach(n => n.style.setProperty(r[2], v)); const t = $(`#${el.dataset.f}v-${el.dataset.k}`); if (t) t.textContent = Math.round(v * 100) + ' %'; };
+C.txtRangeSave = el => { const r = RANGE[el.dataset.f]; if (!r) return; const d = studioDraft(el.dataset.k); d[el.dataset.f] = Math.max(r[0], Math.min(r[1], +el.value || 0)) / 100; save(); };
+A.txtReset = el => { const d = studioDraft(el.dataset.k); ['font', 'ink', 'ink2', 'hl', 'vpos', 'align', 'tbg', 'tsc', 'ssc', 'dim'].forEach(f => delete d[f]); (d.frames || d.slides).forEach(f => { delete f.vpos; delete f.align; }); save(); refresh(); toast('Texte remis par défaut'); };
 function studioDraft(k) { return k === 'story' ? storyDraft() : postDraft(); }
-A.studioFont = el => { const d = studioDraft(el.dataset.k); d.font = el.dataset.v; save(); ensureFonts().then(() => document.fonts && FONTS[d.font] ? document.fonts.load(`${FONTS[d.font].w} 40px "${FONTS[d.font].family}"`) : null).then(refresh, refresh); refresh(); };
-A.studioInk = el => { const d = studioDraft(el.dataset.k); d.ink = el.dataset.v; save(); refresh(); };
-C.studioInkPick = el => { if (!HEX.test(el.value)) return; const d = studioDraft(el.dataset.k); d.ink = el.value; save(); refresh(); };
-I.studioDim = el => { const v = Math.max(0, Math.min(70, +el.value || 0)) / 100; $$(el.dataset.k === 'story' ? '.frames .frame' : '.slides .slide').forEach(n => n.style.setProperty('--dim', v)); const t = $('#dimv-' + el.dataset.k); if (t) t.textContent = Math.round(v * 100) + ' %'; };
-C.studioDimSave = el => { const d = studioDraft(el.dataset.k); d.dim = Math.max(0, Math.min(70, +el.value || 0)) / 100; save(); };
 
 function colorPanel(d, k) {
   const b = st.brand, o = textOpts(d, k), perso = d.style === 'Perso';
@@ -106,9 +144,9 @@ VIEWS.stories = () => {
 };
 function storyTile(f, i, n, d) {
   const { c, lay, fg } = frameBg(f, i, n, 'story', d);
-  return `<div class="frame lay-${lay}" style="background:${c.bg};color:${fg};${tileVars(d, 'story')}">${photoTag(f.img, f.pos)}${lay === 'photo' ? '<i class="shade"></i>' : ''}
+  return `<div class="frame lay-${lay}${tileClass(d, 'story', f)}" style="background:${c.bg};color:${fg};${tileVars(d, 'story')}">${photoTag(f.img, f.pos)}${lay === 'photo' ? '<i class="shade"></i>' : ''}
     <div class="bars2">${d.frames.map((x, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</div><p class="who">${logoBadge()}${esc(P().handle)}</p><span class="num">${i + 1}</span>
-    <div class="ftext"><p class="ft" contenteditable="true" data-i="frameText" data-k="story" data-n="${i}" data-f="t">${esc(f.t)}</p>${f.s || lay === 'texte' ? `<p class="fs" contenteditable="true" data-i="frameText" data-k="story" data-n="${i}" data-f="s">${esc(f.s)}</p>` : ''}</div>${f.c ? `<p class="fc" style="background:${lay === 'photo' ? st.brand.accent : c.cb};color:${lay === 'photo' ? readableOn(st.brand.accent) : c.cf}">${esc(f.c)}</p>` : ''}
+    <div class="ftext"><div class="tl"><p class="ft" contenteditable="true" data-i="frameText" data-k="story" data-n="${i}" data-f="t">${esc(f.t)}</p></div>${f.s || lay === 'texte' ? `<div class="bd"><p class="fs" contenteditable="true" data-i="frameText" data-k="story" data-n="${i}" data-f="s">${esc(f.s)}</p></div>` : ''}</div>${f.c ? `<p class="fc" style="background:${lay === 'photo' ? st.brand.accent : c.cb};color:${lay === 'photo' ? readableOn(st.brand.accent) : c.cf}">${esc(f.c)}</p>` : ''}
     <div class="ftools"><button data-a="frameOpen" data-k="story" data-n="${i}" aria-label="Modifier la story ${i + 1}">${ic('edit')}</button><button data-a="framePhoto" data-k="story" data-n="${i}" aria-label="Photo de la story ${i + 1}">${ic('image')}</button></div></div>`;
 }
 function logoToggle() {
@@ -143,6 +181,7 @@ A.frameOpen = el => {
     <div class="field"><label>Photo</label><div class="row" style="gap:10px">${f.img ? `<div class="pth big">${photoTag(f.img, f.pos, '')}</div>` : ''}<button class="btn sec sm" data-a="framePhoto" data-k="${k}" data-n="${n}">${ic('image')}${f.img ? 'Changer' : 'Choisir une photo'}</button>${f.img ? `<button class="btn ghost sm" data-a="frameNoPhoto" data-k="${k}" data-n="${n}">Retirer</button>` : ''}</div></div>
     ${f.img ? `<div class="field"><label>Mise en page</label><div class="seg wrap">${LAYOUTS.filter(l => l[0] !== 'texte').map(([v, l]) => `<button class="${(f.lay || 'photo') === v ? 'on' : ''}" data-a="frameSet" data-k="${k}" data-n="${n}" data-f="lay" data-v="${v}">${l}</button>`).join('')}</div></div>
     <div class="field"><label>Cadrage de la photo</label><div class="seg">${[['top', 'Haut'], ['', 'Centre'], ['bottom', 'Bas']].map(([v, l]) => `<button class="${(f.pos || '') === v ? 'on' : ''}" data-a="frameSet" data-k="${k}" data-n="${n}" data-f="pos" data-v="${v}">${l}</button>`).join('')}</div></div>` : ''}
+    <div class="field"><label>Place du texte sur cette image</label><div class="row" style="gap:8px;flex-wrap:wrap"><div class="seg wrap"><button class="${!f.vpos ? 'on' : ''}" data-a="frameSet" data-k="${k}" data-n="${n}" data-f="vpos" data-v="">Comme les autres</button>${[['haut', 'En haut'], ['milieu', 'Au milieu'], ['bas', 'En bas']].map(([v, l]) => `<button class="${f.vpos === v ? 'on' : ''}" data-a="frameSet" data-k="${k}" data-n="${n}" data-f="vpos" data-v="${v}">${l}</button>`).join('')}</div><div class="seg">${['left', 'center', 'right'].map(v => `<button class="${f.align === v ? 'on' : ''}" data-a="frameSet" data-k="${k}" data-n="${n}" data-f="align" data-v="${v}" aria-label="${v === 'left' ? 'Aligner à gauche' : v === 'center' ? 'Centrer' : 'Aligner à droite'}">${ALIGN_IC[v]}</button>`).join('')}</div></div></div>
     <div class="field"><label>Fond de cette image</label><div class="seg wrap"><button class="${!f.style ? 'on' : ''}" data-a="frameSet" data-k="${k}" data-n="${n}" data-f="style" data-v="">Comme les autres</button>${STYLES.map(([v, l]) => `<button class="${f.style === v ? 'on' : ''}" data-a="frameSet" data-k="${k}" data-n="${n}" data-f="style" data-v="${v}">${l}</button>`).join('')}</div></div>
     <div class="btns" style="justify-content:space-between"><div class="btns"><button class="btn ghost sm" data-a="frameMove" data-k="${k}" data-n="${n}" data-d="-1" ${n === 0 ? 'disabled' : ''}>Avancer</button><button class="btn ghost sm" data-a="frameMove" data-k="${k}" data-n="${n}" data-d="1" ${n === list.length - 1 ? 'disabled' : ''}>Reculer</button><button class="btn ghost sm" data-a="frameDup" data-k="${k}" data-n="${n}" ${list.length >= MAX_FRAMES ? 'disabled' : ''}>Dupliquer</button>${list.length > 1 ? `<button class="btn danger sm" data-a="frameDel" data-k="${k}" data-n="${n}">Supprimer</button>` : ''}</div>
     <button class="btn pri" data-a="frameSave" data-k="${k}" data-n="${n}">Enregistrer</button></div></div>`);
@@ -229,8 +268,8 @@ VIEWS.posts = () => {
 };
 function slideTile(f, i, n, d) {
   const { c, lay, fg } = frameBg(f, i, n, 'slide', d);
-  return `<div class="slide lay-${lay}" style="background:${c.bg};color:${fg};${tileVars(d, 'post')}">${photoTag(f.img, f.pos)}${lay === 'photo' ? '<i class="shade"></i>' : ''}<small>${esc(f.k)}</small>${i === 0 && st.brand.logo && st.brand.logoOn && lay !== 'moitie' ? `<span class="slogo">${logoBadge()}</span>` : ''}
-    <div class="ftext"><b contenteditable="true" data-i="frameText" data-k="post" data-n="${i}" data-f="t">${esc(f.t)}</b><p contenteditable="true" data-i="frameText" data-k="post" data-n="${i}" data-f="p">${esc(f.p)}</p></div>
+  return `<div class="slide lay-${lay}${tileClass(d, 'post', f)}" style="background:${c.bg};color:${fg};${tileVars(d, 'post')}">${photoTag(f.img, f.pos)}${lay === 'photo' ? '<i class="shade"></i>' : ''}<small>${esc(f.k)}</small>${i === 0 && st.brand.logo && st.brand.logoOn && lay !== 'moitie' ? `<span class="slogo">${logoBadge()}</span>` : ''}
+    <div class="ftext"><div class="tl"><b contenteditable="true" data-i="frameText" data-k="post" data-n="${i}" data-f="t">${esc(f.t)}</b></div>${f.p ? `<div class="bd"><p contenteditable="true" data-i="frameText" data-k="post" data-n="${i}" data-f="p">${esc(f.p)}</p></div>` : `<p contenteditable="true" data-i="frameText" data-k="post" data-n="${i}" data-f="p"></p>`}</div>
     <div class="ftools"><button data-a="frameOpen" data-k="post" data-n="${i}" aria-label="Modifier la slide ${i + 1}">${ic('edit')}</button><button data-a="framePhoto" data-k="post" data-n="${i}" aria-label="Photo de la slide ${i + 1}">${ic('image')}</button></div></div>`;
 }
 function regenPost(d) {
@@ -270,7 +309,7 @@ function studioPack(k) {
 }
 async function packImages(pk) {
   const dims = pk.kind === 'story' ? { W: 1080, H: 1920 } : { W: 1080, H: pk.ratio === '11' ? 1080 : 1350 };
-  return renderSet(pk.items, Object.assign({ kind: pk.kind, style: pk.style, alt: pk.alt, handle: P().handle, font: pk.font, ink: pk.ink, dim: pk.dim, cust: pk.cust }, dims));
+  return renderSet(pk.items, Object.assign({ kind: pk.kind, style: pk.style, alt: pk.alt, handle: P().handle, font: pk.font, ink: textColors(pk).t, ink2: textColors(pk).b, dim: pk.dim, cust: pk.cust, tsc: pk.tsc, ssc: pk.ssc, vpos: pk.vpos, align: pk.align, tbg: pk.tbg, hl: pk.hl }, dims));
 }
 A.studioDl = async el => {
   const pk = studioPack(el.dataset.k); el.disabled = true;
