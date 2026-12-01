@@ -190,3 +190,8 @@ Dans Stories et dans Carrousels, trois nouveaux réglages :
 * Assombrir la photo : de 0 à 70 %. Réglé à 35 % par défaut sur les stories pour que le texte ressorte.
 
 L’accueil propose aussi d’inviter son équipe, et les écrans de formule rappellent le nombre d’utilisateurs. Aucun changement Supabase pour cette version.
+
+## Version 20 : couleurs des carrousels
+
+* Les fonds alternés des carrousels suivent maintenant la charte (couleur douce) au lieu d’un blanc fixe.
+* Nouveau fond « Mes couleurs » dans Stories et Carrousels : fond, fond alterné et couleur des détails au choix, ou en un clic depuis les couleurs de la charte. « Revenir » remet la charte.

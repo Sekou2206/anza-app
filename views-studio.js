@@ -16,7 +16,7 @@ function postDraft() {
 }
 function keepPhotos(oldList, newList) { return newList.map((f, i) => Object.assign({ img: '', lay: '', pos: '' }, f, oldList[i] ? { img: oldList[i].img || '', lay: oldList[i].lay || '', pos: oldList[i].pos || '' } : {})); }
 function frameBg(f, i, n, kind, d) {
-  const c = previewStyle(f, i, n, { kind, style: d.style, alt: d.alt });
+  const c = previewStyle(f, i, n, { kind, style: d.style, alt: d.alt, cust: textOpts(d, kind === 'slide' ? 'post' : kind).cust });
   const lay = f.img ? (f.lay && f.lay !== 'texte' ? f.lay : 'photo') : 'texte';
   return { c, lay, fg: lay === 'photo' ? '#FFFFFF' : c.fg };
 }
@@ -40,7 +40,9 @@ function ideasRow(kind) {
 
 const HEX = /^#[0-9a-f]{6}$/i;
 function textOpts(d, kind) {
-  return { font: FONTS[d.font] ? d.font : '', ink: HEX.test(d.ink || '') ? d.ink : '', dim: typeof d.dim === 'number' && d.dim >= 0 && d.dim <= .7 ? d.dim : (kind === 'story' ? .35 : .15) };
+  const u = d.cust || {}, cust = {};
+  ['bg', 'bg2', 'acc'].forEach(k => { if (HEX.test(u[k] || '')) cust[k] = u[k]; });
+  return { font: FONTS[d.font] ? d.font : '', ink: HEX.test(d.ink || '') ? d.ink : '', dim: typeof d.dim === 'number' && d.dim >= 0 && d.dim <= .7 ? d.dim : (kind === 'story' ? .35 : .15), cust };
 }
 function tileVars(d, kind) {
   const o = textOpts(d, kind), f = fontOf(o.font);
@@ -64,6 +66,20 @@ C.studioInkPick = el => { if (!HEX.test(el.value)) return; const d = studioDraft
 I.studioDim = el => { const v = Math.max(0, Math.min(70, +el.value || 0)) / 100; $$(el.dataset.k === 'story' ? '.frames .frame' : '.slides .slide').forEach(n => n.style.setProperty('--dim', v)); const t = $('#dimv-' + el.dataset.k); if (t) t.textContent = Math.round(v * 100) + ' %'; };
 C.studioDimSave = el => { const d = studioDraft(el.dataset.k); d.dim = Math.max(0, Math.min(70, +el.value || 0)) / 100; save(); };
 
+function colorPanel(d, k) {
+  const b = st.brand, o = textOpts(d, k), perso = d.style === 'Perso';
+  const row = (key, label, def) => `<label class="inkcustom" title="${label}"><input type="color" value="${o.cust[key] || def}" data-c="studioCust" data-k="${k}" data-f="${key}" aria-label="${label}"><small>${label}</small></label>`;
+  const chips = [[b.primary, 'Principale'], [b.accent, 'Accent'], [b.soft, 'Douce'], [b.ink, 'Texte']].filter((x, i, a) => HEX.test(x[0]) && a.findIndex(y => y[0] === x[0]) === i);
+  return `<div class="field"><label>Couleurs de ${k === 'story' ? 'la série' : 'ce carrousel'}</label><div class="inkpick">
+    ${row('bg', 'Fond', b.primary)}${k === 'post' ? row('bg2', 'Fond alterné', b.soft) : ''}${row('acc', 'Détails', b.accent)}
+    ${chips.map(([v, l]) => `<button data-a="studioCustQuick" data-k="${k}" data-v="${v}" title="Fond ${l.toLowerCase()} de la charte"><i style="background:${v}"></i><small>${l}</small></button>`).join('')}
+    ${perso ? `<button data-a="studioCustReset" data-k="${k}"><i class="auto"></i><small>Revenir</small></button>` : ''}</div>
+    <small>${perso ? 'Vos couleurs s’appliquent à toutes les images. « Revenir » remet les couleurs de la charte.' : 'Les fonds Marque, Douce et Claire suivent votre charte. Choisissez une couleur ici pour en mettre une autre.'}</small></div>`;
+}
+C.studioCust = el => { if (!HEX.test(el.value)) return; const d = studioDraft(el.dataset.k); d.cust = Object.assign({}, d.cust || {}, { [el.dataset.f]: el.value }); d.style = 'Perso'; save(); refresh(); };
+A.studioCustQuick = el => { const d = studioDraft(el.dataset.k); d.cust = Object.assign({}, d.cust || {}, { bg: el.dataset.v }); d.style = 'Perso'; save(); refresh(); };
+A.studioCustReset = el => { const d = studioDraft(el.dataset.k); d.cust = {}; d.style = 'Bleu'; save(); refresh(); };
+
 VIEWS.stories = () => {
   const d = storyDraft(), q = route.q;
   if (q.type || q.subj != null) {
@@ -80,7 +96,8 @@ VIEWS.stories = () => {
     <div class="field"><label for="sj">Sujet ou détail</label><input id="sj" value="${esc(d.subj)}" placeholder="${d.type === 'Preuve' ? 'Prénom du client' : 'Exemple : places du mois de mars'}"><small>Facultatif.</small></div>
     ${photoStrip(d.frames, 'story')}
     <div class="field"><label>Mise en page des photos</label><div class="seg wrap">${LAYOUTS.filter(l => l[0] !== 'texte').map(([k, l]) => `<button class="${d.lay === k ? 'on' : ''}" data-a="studioLay" data-k="story" data-v="${k}">${l}</button>`).join('')}</div></div>
-    <div class="field"><label>Fond</label><div class="seg">${STYLES.map(([k, l]) => `<button class="${d.style === k ? 'on' : ''}" data-a="studioStyle" data-k="story" data-v="${k}">${l}</button>`).join('')}</div></div>
+    <div class="field"><label>Fond</label><div class="seg wrap">${STYLES.map(([k, l]) => `<button class="${d.style === k ? 'on' : ''}" data-a="studioStyle" data-k="story" data-v="${k}">${l}</button>`).join('')}<button class="${d.style === 'Perso' ? 'on' : ''}" data-a="studioStyle" data-k="story" data-v="Perso">Mes couleurs</button></div></div>
+    ${colorPanel(d, 'story')}
     ${textPanel(d, 'story')}
     ${logoToggle()}
     <button class="btn pri" data-a="storyGen" ${busy ? 'disabled' : ''}>${ic('spark')}${busy ? 'Nia écrit' : aiOn() ? 'Écrire avec Nia' : 'Réécrire la séquence'}</button>
@@ -197,7 +214,8 @@ VIEWS.posts = () => {
     <div class="field"><label for="psj">Titre personnalisé</label><input id="psj" value="${esc(d.subj)}" placeholder="Laissez vide pour la proposition d’Anza"></div>
     ${photoStrip(d.slides, 'post')}
     <div class="field"><label>Mise en page des photos</label><div class="seg wrap">${LAYOUTS.filter(l => l[0] !== 'texte').map(([k, l]) => `<button class="${d.lay === k ? 'on' : ''}" data-a="studioLay" data-k="post" data-v="${k}">${l}</button>`).join('')}</div></div>
-    <div class="field"><label>Fond</label><div class="seg">${STYLES.map(([k, l]) => `<button class="${d.style === k ? 'on' : ''}" data-a="studioStyle" data-k="post" data-v="${k}">${l}</button>`).join('')}</div></div>
+    <div class="field"><label>Fond</label><div class="seg wrap">${STYLES.map(([k, l]) => `<button class="${d.style === k ? 'on' : ''}" data-a="studioStyle" data-k="post" data-v="${k}">${l}</button>`).join('')}<button class="${d.style === 'Perso' ? 'on' : ''}" data-a="studioStyle" data-k="post" data-v="Perso">Mes couleurs</button></div></div>
+    ${colorPanel(d, 'post')}
     ${textPanel(d, 'post')}
     <label class="row"><input type="checkbox" ${d.alt ? 'checked' : ''} data-c="pAlt"> Alterner les fonds d’une slide à l’autre</label>
     ${logoToggle()}
@@ -252,7 +270,7 @@ function studioPack(k) {
 }
 async function packImages(pk) {
   const dims = pk.kind === 'story' ? { W: 1080, H: 1920 } : { W: 1080, H: pk.ratio === '11' ? 1080 : 1350 };
-  return renderSet(pk.items, Object.assign({ kind: pk.kind, style: pk.style, alt: pk.alt, handle: P().handle, font: pk.font, ink: pk.ink, dim: pk.dim }, dims));
+  return renderSet(pk.items, Object.assign({ kind: pk.kind, style: pk.style, alt: pk.alt, handle: P().handle, font: pk.font, ink: pk.ink, dim: pk.dim, cust: pk.cust }, dims));
 }
 A.studioDl = async el => {
   const pk = studioPack(el.dataset.k); el.disabled = true;

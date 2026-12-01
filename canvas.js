@@ -16,11 +16,17 @@ async function ensureFonts() {
   try { await Promise.all([document.fonts.load(`${f.w} 80px "${f.family}"`), document.fonts.load('500 40px Inter'), document.fonts.load('700 40px Inter'), document.fonts.load('800 40px Inter')]); } catch (e) {}
 }
 
-const STYLES = [['Bleu', 'Marque'], ['Nuit', 'Nuit'], ['Clair', 'Clair'], ['Doux', 'Doux']];
-function palette(style) {
-  const b = st.brand;
+const STYLES = [['Bleu', 'Marque'], ['Doux', 'Douce'], ['Clair', 'Claire'], ['Nuit', 'Nuit']];
+function altStyle(style) { return style === 'Perso' ? 'Perso2' : style === 'Doux' ? 'Bleu' : style === 'Clair' ? 'Doux' : 'Doux'; }
+function palette(style, cust) {
+  const b = st.brand, u = cust || {};
+  if (style === 'Perso' || style === 'Perso2') {
+    const bg = style === 'Perso2' ? (u.bg2 || b.soft) : (u.bg || b.primary), fg = readableOn(bg), acc = u.acc || b.accent;
+    const cb = acc.toLowerCase() === bg.toLowerCase() ? fg : acc;
+    return { bg, fg, cb, cf: readableOn(cb), k: fg === '#FFFFFF' ? 'rgba(255,255,255,.78)' : acc };
+  }
   if (style === 'Nuit') return { bg: '#0A1020', fg: '#F6F8FC', cb: b.accent, cf: readableOn(b.accent), k: '#9FB8FF' };
-  if (style === 'Clair') return { bg: '#F6F8FC', fg: b.ink, cb: b.primary, cf: readableOn(b.primary), k: b.accent };
+  if (style === 'Clair') { const t = contrast(b.primary, '#FFFFFF') >= 4.5 ? b.primary : b.ink; return { bg: '#FFFFFF', fg: t, cb: b.primary, cf: readableOn(b.primary), k: contrast(b.accent, '#FFFFFF') >= 3 ? b.accent : t }; }
   if (style === 'Doux') return { bg: b.soft, fg: b.ink, cb: b.accent, cf: readableOn(b.accent), k: b.primary };
   return { bg: b.primary, fg: readableOn(b.primary), cb: '#FFFFFF', cf: b.primary, k: readableOn(b.primary) === '#FFFFFF' ? 'rgba(255,255,255,.75)' : b.ink };
 }
@@ -55,8 +61,8 @@ function fitTitle(x, text, maxW, maxH, start, min, lineK) {
 function drawCard(f, i, n, o) {
   const W = o.W, H = o.H, story = o.kind === 'story', cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const x = cv.getContext('2d'); x.textBaseline = 'alphabetic';
-  const style = f.style || (o.kind === 'slide' && i > 0 && o.alt ? (i % 2 ? 'Clair' : o.style) : o.style);
-  const c = palette(style), img = o.imgs && o.imgs[i], lay = img ? (f.lay && f.lay !== 'texte' ? f.lay : 'photo') : 'texte';
+  const style = f.style || (o.kind === 'slide' && i > 0 && o.alt ? (i % 2 ? altStyle(o.style) : o.style) : o.style);
+  const c = palette(style, o.cust), img = o.imgs && o.imgs[i], lay = img ? (f.lay && f.lay !== 'texte' ? f.lay : 'photo') : 'texte';
   const pad = Math.round(W * .074);
   x.fillStyle = c.bg; x.fillRect(0, 0, W, H);
   let fg = c.fg, areaTop = story ? 260 : 210, areaBot = H - (story ? 200 : 150);
@@ -118,8 +124,8 @@ async function renderSet(items, o) {
   try { return items.map((f, i) => drawCard(f, i, items.length, Object.assign({}, o, { imgs, logoImg }))); } finally { FONT_SEL = ''; }
 }
 function previewStyle(f, i, n, o) {
-  const style = f.style || (o.kind === 'slide' && i > 0 && o.alt ? (i % 2 ? 'Clair' : o.style) : o.style);
-  return palette(style);
+  const style = f.style || (o.kind === 'slide' && i > 0 && o.alt ? (i % 2 ? altStyle(o.style) : o.style) : o.style);
+  return palette(style, o.cust);
 }
 
 function parseIcon(name) {
