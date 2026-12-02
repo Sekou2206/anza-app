@@ -34,7 +34,7 @@ function ideasRow(kind) {
   const list = dailyIdeas().filter(x => kind === 'story' ? /stories/.test(x.h) : /posts/.test(x.h));
   const occ = currentOccasion();
   const chips = list.map(x => `<button class="idea" data-a="go" data-h="${esc(x.h)}"><b>${esc(x.t)}</b><span>${esc(x.w)}</span></button>`);
-  if (!chips.length && occ) chips.push(`<button class="idea" data-a="go" data-h="#/${kind === 'story' ? 'stories?type=Occasion' : 'posts?angle=Occasion'}"><b>${esc(occ.name)} ${inDays(occ.days)}</b><span>Préparez un contenu spécial.</span></button>`);
+  if (!chips.length && occ) chips.push(`<button class="idea" data-a="go" data-h="#/${kind === 'story' ? 'stories?type=Occasion' : 'posts?angle=Occasion'}"><b>${esc(occTitle(occ))}</b><span>Préparez un contenu spécial.</span></button>`);
   return chips.length ? `<div class="ideas"><p class="kick" style="margin:0 0 8px">Idées du moment</p>${chips.join('')}</div>` : '';
 }
 
@@ -130,7 +130,7 @@ VIEWS.stories = () => {
   <div class="btns"><button class="btn sec" data-a="storyCal">${ic('cal')}Planifier</button><button class="btn sec" data-a="studioDl" data-k="story">${ic('dl')}Télécharger</button><button class="btn pri" data-a="studioPub" data-k="story">${ic('share')}Publier</button></div></div>
   <div class="grid g12"><div class="card"><div class="form">
     ${ideasRow('story')}
-    <div class="field"><label>Type d’histoire</label><div class="seg wrap">${STORY_TYPES.map(t => `<button class="${d.type === t ? 'on' : ''}" data-a="storyType" data-t="${t}">${t}</button>`).join('')}</div>${d.type === 'Occasion' ? `<small>${currentOccasion() ? `Prochaine occasion : ${esc(currentOccasion().name)}, ${inDays(currentOccasion().days)}.` : 'Aucune fête proche : Anza prend la prochaine du calendrier.'}</small>` : d.type === 'Objection' ? `<small>${icpReady() ? 'Tirée des hésitations de votre client idéal.' : 'Définissez votre <a href="#/icp">client idéal</a> pour des objections plus justes.'}</small>` : ''}</div>
+    <div class="field"><label>Type d’histoire</label><div class="seg wrap">${STORY_TYPES.map(t => `<button class="${d.type === t ? 'on' : ''}" data-a="storyType" data-t="${t}">${t}</button>`).join('')}</div>${d.type === 'Occasion' ? `<small>${currentOccasion() ? `Prochaine occasion : ${esc(currentOccasion().name)}, ${occWhen(currentOccasion())}.` : 'Aucune fête proche : Anza prend la prochaine du calendrier.'}</small>` : d.type === 'Objection' ? `<small>${icpReady() ? 'Tirée des hésitations de votre client idéal.' : 'Définissez votre <a href="#/icp">client idéal</a> pour des objections plus justes.'}</small>` : ''}</div>
     <div class="field"><label for="sj">Sujet ou détail</label><input id="sj" value="${esc(d.subj)}" placeholder="${d.type === 'Preuve' ? 'Prénom du client' : 'Exemple : places du mois de mars'}"><small>Facultatif.</small></div>
     ${photoStrip(d.frames, 'story')}
     <div class="field"><label>Mise en page des photos</label><div class="seg wrap">${LAYOUTS.filter(l => l[0] !== 'texte').map(([k, l]) => `<button class="${d.lay === k ? 'on' : ''}" data-a="studioLay" data-k="story" data-v="${k}">${l}</button>`).join('')}</div></div>

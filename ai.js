@@ -35,7 +35,7 @@ function brief() {
     client_ideal: (st.icp.personas || []).slice(0, 2).map(x => ({ prenom: x.name, age: x.age, situation: x.situation, declencheur: x.trigger, budget: x.budget, problemes: x.pains, envies: x.desires, ses_mots: x.words, hesitations: (x.objections || []).map(o => o.q) })),
     client_a_eviter: st.icp.anti ? st.icp.anti.portrait : '',
     voix_de_marque: st.voice.fiche ? { resume: st.voice.fiche.summary, a_faire: st.voice.fiche.dos, a_eviter: st.voice.fiche.donts, mots: st.voice.fiche.top } : '',
-    occasion_proche: (() => { const o = typeof currentOccasion === 'function' && currentOccasion(); return o ? `${o.name}, ${inDays(o.days)}` : ''; })(),
+    occasion_proche: (() => { const o = typeof currentOccasion === 'function' && currentOccasion(); return o ? `${o.name}, ${occWhen(o)}` : ''; })(),
     saison: typeof season === 'function' ? season() : '',
     memoire: (st.memory || []).slice(-15).map(m => m.text),
     questions_semaine: st.weekly.slice(0, 4).map(w => ({ q: w.q, r: w.a })),
@@ -46,7 +46,8 @@ function brief() {
 }
 
 async function callClaude(task, system, messages, tool, maxTokens) {
-  const body = { task, system, messages, tools: [tool], max_tokens: maxTokens || 3000 };
+  const tools = task === 'trends' ? [{ type: 'web_search_20250305', name: 'web_search', max_uses: 4 }, tool] : [tool];
+  const body = { task, system, messages, tools, max_tokens: maxTokens || 3000 };
   let out;
   const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 90000);
   try {
@@ -58,7 +59,7 @@ async function callClaude(task, system, messages, tool, maxTokens) {
       const r = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST', signal: ctrl.signal,
         headers: { 'x-api-key': localKey(), 'anthropic-version': '2023-06-01', 'content-type': 'application/json', 'anthropic-dangerous-direct-browser-access': 'true' },
-        body: JSON.stringify({ model: AI_MODEL_LOCAL, max_tokens: body.max_tokens, system, messages, tools: [tool] })
+        body: JSON.stringify({ model: AI_MODEL_LOCAL, max_tokens: body.max_tokens, system, messages, tools })
       });
       out = await r.json();
       if (!r.ok) throw new Error((out.error && out.error.message) || 'api');
@@ -129,7 +130,7 @@ async function aiWeeklyAnswer(q, a) {
 }
 
 function typeHint(type) {
-  if (type === 'Occasion') { const o = currentOccasion() || upcomingOccasions(60)[0]; return o ? ` Thème : ${o.name}, ${inDays(o.days)} (le ${fdate(iso(o.date))}). Relie l’occasion à une offre concrète de la personne.` : ''; }
+  if (type === 'Occasion') { const o = currentOccasion() || upcomingOccasions(60)[0]; return o ? ` Thème : ${o.name}, ${occWhen(o)} (${o.live ? 'jusqu’au ' + fdate(iso(o.end)) : 'le ' + fdate(iso(o.date))}). Relie l’occasion à une offre concrète de la personne.` : ''; }
   if (type === 'Objection') { const o = pickObjection(''); return ` Réponds à l’hésitation « ${o.q} » avec empathie, puis avec des faits tirés du profil, sans jamais rabaisser le client.`; }
   return '';
 }

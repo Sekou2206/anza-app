@@ -135,7 +135,7 @@ function occasionFrames(subject) {
   const o = currentOccasion() || upcomingOccasions(60)[0], p = P(), sv = st.services[0];
   if (!o) return null;
   return [
-    { t: subject || `${o.name} ${inDays(o.days)}.`, s: V('Vous y avez pensé ?', 'Tu y as pensé ?') },
+    { t: subject || `${occTitle(o)}.`, s: V('Vous y avez pensé ?', 'Tu y as pensé ?') },
     { t: occasionLine(o), s: '' },
     { t: V('Mon idée pour vous.', 'Mon idée pour toi.'), s: sv ? `${sv.name}, ${sv.price} €.` : dot(p.offer) },
     { t: `Places limitées avant le ${fdate(iso(o.date))}.`, s: 'À cette période, les créneaux partent vite.' },
@@ -215,7 +215,7 @@ function postContent(net, format, angle, subject) {
       { k: 'ON EN PARLE ?', t: V('Écrivez moi, je réponds à tout.', 'Écris moi, je réponds à tout.'), p: '' }
     ]; })(),
     Occasion: (() => { const o = currentOccasion() || upcomingOccasions(60)[0]; if (!o) return null; const sv = st.services[0]; return [
-      { k: o.name.toUpperCase(), t: s || `${o.name} ${inDays(o.days)}.`, p: '' },
+      { k: o.name.toUpperCase(), t: s || `${occTitle(o)}.`, p: '' },
       { k: 'MON IDÉE', t: occasionLine(o), p: '' },
       { k: 'LA PRESTATION', t: sv ? `${sv.name}.` : dot(p.offer), p: sv ? `${sv.price} €` : '' },
       { k: 'ATTENTION', t: `Places limitées avant le ${fdate(iso(o.date))}.`, p: 'Les créneaux partent vite à cette période.' },

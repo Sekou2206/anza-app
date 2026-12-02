@@ -207,3 +207,18 @@ Un bloc « Texte » regroupe tout, comme sur Instagram :
 * Assombrir la photo, et « Réinitialiser » pour tout remettre par défaut.
 
 Les textes trop longs sont réduits puis coupés proprement sur l’image téléchargée.
+
+## Version 22 : contenus à jour de l’actualité
+
+* Calendrier des temps forts élargi : périodes en cours (Avent, soldes, Ramadan, Octobre rose, Movember, Dry January), fêtes françaises et ivoiriennes selon la ville du profil, Aïd et Tabaski jusqu’en 2029.
+* Plus rien de périmé : chaque jour, Anza retire des brouillons les hashtags d’événements passés, réécrit un contenu « Occasion » quand l’occasion change, et signale tout texte qui parle d’un événement déjà passé avec un bouton « Réécrire pour aujourd’hui ».
+* Carte « L’actualité pour vous » sur l’accueil.
+* Magasin avec Nia : une fois par jour, Nia cherche sur le web l’actualité et les tendances de la semaine pour l’activité et la ville de la personne, avec idées de contenus, hashtags du moment, date de fin et source. Ces tendances nourrissent les idées du jour, les hashtags et tout ce que Nia écrit. La recherche web doit être activée dans la console Anthropic.
+* Fonction nia : recherche web réservée à la tâche « trends » (4 recherches maximum, 4 fois par jour au plus), et les membres d’une équipe Magasin ont accès à Nia.
+
+## Version 23 : tout reste à jour tout seul
+
+* Calendrier glissant : chaque jour, Anza complète les semaines à venir (toujours environ 4 semaines d’avance), sans remettre une publication que la personne a supprimée.
+* Les publications prévues qui parlent d’un événement passé sont réécrites automatiquement.
+* Taux URSSAF datés : à partir d’une nouvelle année, l’écran prévient que les taux ont pu changer.
+* L’aperçu des relances utilise un vrai prospect du CRM.

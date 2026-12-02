@@ -136,32 +136,89 @@ function easter(y) { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d =
 function nthDay(y, m, wd, n) { if (n > 0) { const d = new Date(y, m, 1); const add = (wd - d.getDay() + 7) % 7 + (n - 1) * 7; return new Date(y, m, 1 + add); } const d = new Date(y, m + 1, 0); return new Date(y, m, d.getDate() - ((d.getDay() - wd + 7) % 7)); }
 function mothersDay(y) { const last = nthDay(y, 4, 0, -1), pent = new Date(easter(y).getTime() + 49 * DAY); return iso(last) === iso(pent) ? nthDay(y, 5, 0, 1) : last; }
 const OCC_ALL = 'all';
+const ISLAMIC = {
+  2026: { ramadan: [1, 18], fitr: [2, 20], adha: [4, 27] },
+  2027: { ramadan: [1, 8], fitr: [2, 10], adha: [4, 17] },
+  2028: { ramadan: [0, 28], fitr: [1, 26], adha: [4, 5] },
+  2029: { ramadan: [0, 16], fitr: [1, 14], adha: [3, 24] }
+};
+function region() {
+  const c = String(st.profile.city || '').toLowerCase();
+  if (/abidjan|c[oô]te d.?ivoire|bouak|yamoussoukro|san.?p[eé]dro|korhogo|daloa|grand.?bassam|assinie|cocody|yopougon|plateau|marcory|treichville/.test(c)) return 'civ';
+  return 'fr';
+}
 function occasionsFor(y) {
-  const D = (m, d) => new Date(y, m, d);
-  return [
+  const D = (m, d) => new Date(y, m, d), reg = region(), city = String(st.profile.city || '').toLowerCase();
+  const bf = new Date(nthDay(y, 10, 4, 4).getTime() + DAY);
+  const FOOD_EV = ['food', 'événementiel'], GIFT = ['beauté', 'food', 'mode', 'image', 'bien-être', 'événementiel', 'autre'], CARE = ['beauté', 'bien-être', 'sport'];
+  const list = [
     { key: 'nouvelan', name: 'La nouvelle année', date: D(0, 1), lead: 10, tag: 'bonneannee', s: OCC_ALL },
-    { key: 'soldeshiver', name: 'Les soldes d’hiver', date: nthDay(y, 0, 3, 2), lead: 7, tag: 'soldes', s: ['mode', 'beauté'] },
-    { key: 'valentin', name: 'La Saint Valentin', date: D(1, 14), lead: 16, tag: 'saintvalentin', s: ['beauté', 'food', 'mode', 'image', 'bien-être', 'événementiel', 'autre'] },
-    { key: 'femmes', name: 'La journée des droits des femmes', date: D(2, 8), lead: 7, tag: '8mars', s: ['beauté', 'sport', 'bien-être', 'conseil', 'mode'] },
+    { key: 'dryjanuary', name: 'Le Dry January', date: D(0, 1), end: D(0, 31), lead: 4, tag: 'dryjanuary', s: ['bien-être', 'sport', 'food'], reg: 'fr' },
+    { key: 'epiphanie', name: 'La galette des rois', date: D(0, 6), lead: 6, tag: 'galettedesrois', s: FOOD_EV, reg: 'fr' },
+    { key: 'soldeshiver', name: 'Les soldes d’hiver', date: nthDay(y, 0, 3, 2), end: new Date(nthDay(y, 0, 3, 2).getTime() + 27 * DAY), lead: 7, tag: 'soldes', s: ['mode', 'beauté'], reg: 'fr' },
+    { key: 'bluemonday', name: 'Le Blue Monday', date: nthDay(y, 0, 1, 3), lead: 4, tag: 'bluemonday', s: ['bien-être', 'beauté', 'conseil', 'sport'] },
+    { key: 'chandeleur', name: 'La Chandeleur', date: D(1, 2), lead: 5, tag: 'chandeleur', s: FOOD_EV, reg: 'fr' },
+    { key: 'valentin', name: 'La Saint Valentin', date: D(1, 14), lead: 16, tag: 'saintvalentin', s: GIFT },
+    { key: 'grandsmeres', name: 'La fête des grands mères', date: nthDay(y, 2, 0, 1), lead: 10, tag: 'fetedesgrandsmeres', s: GIFT, reg: 'fr' },
+    { key: 'femmes', name: 'La journée des droits des femmes', date: D(2, 8), lead: 7, tag: '8mars', s: ['beauté', 'sport', 'bien-être', 'conseil', 'mode', 'formation'] },
+    { key: 'stpatrick', name: 'La Saint Patrick', date: D(2, 17), lead: 4, tag: 'saintpatrick', s: FOOD_EV },
     { key: 'printemps', name: 'Le printemps', date: D(2, 20), lead: 8, tag: 'printemps', s: OCC_ALL },
+    { key: 'poisson', name: 'Le 1er avril', date: D(3, 1), lead: 3, tag: 'poissondavril', s: OCC_ALL },
     { key: 'paques', name: 'Pâques', date: easter(y), lead: 12, tag: 'paques', s: ['food', 'événementiel', 'image'] },
-    { key: 'meres', name: 'La fête des mères', date: mothersDay(y), lead: 21, tag: 'fetedesmeres', s: ['beauté', 'food', 'mode', 'image', 'bien-être', 'événementiel', 'autre'] },
+    { key: 'travail', name: 'Le 1er mai', date: D(4, 1), lead: 4, tag: '1ermai', s: OCC_ALL },
+    { key: 'meres', name: 'La fête des mères', date: reg === 'civ' ? nthDay(y, 4, 0, -1) : mothersDay(y), lead: 21, tag: 'fetedesmeres', s: GIFT },
+    { key: 'voisins', name: 'La fête des voisins', date: nthDay(y, 4, 5, -1), lead: 7, tag: 'fetedesvoisins', s: FOOD_EV, reg: 'fr' },
+    { key: 'environnement', name: 'La journée de l’environnement', date: D(5, 5), lead: 5, tag: 'ecoresponsable', s: OCC_ALL },
     { key: 'peres', name: 'La fête des pères', date: nthDay(y, 5, 0, 3), lead: 14, tag: 'fetedesperes', s: ['food', 'mode', 'image', 'sport', 'bien-être', 'autre'] },
     { key: 'musique', name: 'La fête de la musique', date: D(5, 21), lead: 6, tag: 'fetedelamusique', s: ['événementiel', 'food'] },
+    { key: 'soldesete', name: 'Les soldes d’été', date: nthDay(y, 5, 3, 4), end: new Date(nthDay(y, 5, 3, 4).getTime() + 27 * DAY), lead: 7, tag: 'soldes', s: ['mode', 'beauté'], reg: 'fr' },
     { key: 'ete', name: 'Les vacances d’été', date: D(6, 4), lead: 18, tag: 'ete', s: OCC_ALL },
-    { key: 'rentree', name: 'La rentrée', date: D(8, 1), lead: 21, tag: 'rentree', s: OCC_ALL },
+    { key: 'quatorze', name: 'Le 14 juillet', date: D(6, 14), lead: 5, tag: '14juillet', s: FOOD_EV, reg: 'fr' },
+    { key: 'femmeafricaine', name: 'La journée de la femme africaine', date: D(6, 31), lead: 6, tag: 'femmeafricaine', s: ['beauté', 'mode', 'bien-être', 'conseil'], reg: 'civ' },
+    { key: 'independance', name: 'La fête de l’indépendance', date: D(7, 7), lead: 8, tag: 'fetedelindependance', s: OCC_ALL, reg: 'civ' },
+    { key: 'rentree', name: 'La rentrée', date: reg === 'civ' ? D(8, 15) : D(8, 1), lead: 21, tag: 'rentree', s: OCC_ALL },
+    { key: 'patrimoine', name: 'Les journées du patrimoine', date: nthDay(y, 8, 6, 3), lead: 7, tag: 'journeesdupatrimoine', s: ['événementiel', 'image', 'artisan'], reg: 'fr' },
+    { key: 'octobrerose', name: 'Octobre rose', date: D(9, 1), end: D(9, 31), lead: 4, tag: 'octobrerose', s: ['beauté', 'bien-être', 'sport', 'mode'] },
     { key: 'halloween', name: 'Halloween', date: D(9, 31), lead: 10, tag: 'halloween', s: ['food', 'événementiel', 'beauté'] },
-    { key: 'blackfriday', name: 'Le Black Friday', date: new Date(nthDay(y, 10, 4, 4).getTime() + DAY), lead: 14, tag: 'blackfriday', s: OCC_ALL },
+    { key: 'movember', name: 'Movember', date: D(10, 1), end: D(10, 30), lead: 3, tag: 'movember', s: CARE },
+    { key: 'blackfriday', name: 'Le Black Friday', date: bf, lead: 14, tag: 'blackfriday', s: OCC_ALL },
+    { key: 'cybermonday', name: 'Le Cyber Monday', date: new Date(bf.getTime() + 3 * DAY), lead: 2, tag: 'cybermonday', s: ['mode', 'beauté', 'formation', 'conseil', 'image'] },
+    { key: 'avent', name: 'Le calendrier de l’Avent', date: D(11, 1), end: D(11, 24), lead: 4, tag: 'calendrierdelavent', s: OCC_ALL },
+    { key: 'saintnicolas', name: 'La Saint Nicolas', date: D(11, 6), lead: 4, tag: 'saintnicolas', s: FOOD_EV, reg: 'fr' },
     { key: 'noel', name: 'Noël', date: D(11, 25), lead: 35, tag: 'noel', s: OCC_ALL },
     { key: 'fin', name: 'La fin d’année', date: D(11, 31), lead: 5, tag: 'bilan', s: ['conseil', 'formation', 'sport'] }
   ];
+  if (/lyon/.test(city)) list.push({ key: 'lumieres', name: 'La fête des Lumières', date: D(11, 8), end: D(11, 11), lead: 7, tag: 'fetedeslumieres', s: OCC_ALL });
+  const isl = ISLAMIC[y];
+  if (isl) list.push(
+    { key: 'ramadan', name: 'Le Ramadan', date: D(...isl.ramadan), end: new Date(D(...isl.fitr).getTime() - DAY), lead: 10, tag: 'ramadan', s: ['food', 'mode', 'beauté', 'événementiel', 'image'] },
+    { key: 'aid', name: 'L’Aïd el Fitr', date: D(...isl.fitr), lead: 12, tag: 'aidmoubarak', s: ['food', 'mode', 'beauté', 'événementiel', 'image'] },
+    { key: 'tabaski', name: reg === 'civ' ? 'La Tabaski' : 'L’Aïd el Kébir', date: D(...isl.adha), lead: 12, tag: reg === 'civ' ? 'tabaski' : 'aidelkebir', s: ['food', 'mode', 'beauté', 'événementiel', 'image'] }
+  );
+  return list.filter(o => !o.reg || o.reg === reg);
 }
 function upcomingOccasions(limit) {
   const now = toDate(iso(Date.now())), y = now.getFullYear(), k = sectorKey();
-  return [...occasionsFor(y), ...occasionsFor(y + 1)].map(o => Object.assign(o, { days: Math.round((o.date - now) / DAY) }))
-    .filter(o => o.days >= 0 && o.days <= Math.max(o.lead, limit || 0) && (o.s === OCC_ALL || o.s.includes(k))).sort((a, b) => a.days - b.days);
+  return [...occasionsFor(y - 1), ...occasionsFor(y), ...occasionsFor(y + 1)].map(o => {
+    const start = Math.round((o.date - now) / DAY), live = !!o.end && start <= 0 && now <= o.end;
+    return Object.assign(o, { days: live ? 0 : start, live, left: o.end ? Math.round((o.end - now) / DAY) : start });
+  }).filter(o => (o.live || (o.days >= 0 && o.days <= Math.max(o.lead, limit || 0))) && (o.s === OCC_ALL || o.s.includes(k)))
+    .filter((o, i, a) => a.findIndex(x => x.key === o.key) === i)
+    .sort((a, b) => (a.live ? 3 : a.days) - (b.live ? 3 : b.days));
 }
 function currentOccasion() { return upcomingOccasions(0)[0] || null; }
+function pastOccasionTags(back) {
+  const now = toDate(iso(Date.now())), y = now.getFullYear(), live = new Set(upcomingOccasions(60).map(o => o.tag));
+  const out = new Set();
+  [...occasionsFor(y - 1), ...occasionsFor(y)].forEach(o => { const end = o.end || o.date; const ago = Math.round((now - end) / DAY); if (ago > 0 && ago <= (back || 120) && !live.has(o.tag)) out.add(o.tag); });
+  return out;
+}
+function pastOccasions(back) {
+  const now = toDate(iso(Date.now())), y = now.getFullYear(), live = new Set(upcomingOccasions(60).map(o => o.key));
+  return [...occasionsFor(y - 1), ...occasionsFor(y)].filter(o => { const ago = Math.round((now - (o.end || o.date)) / DAY); return ago > 0 && ago <= (back || 60) && !live.has(o.key); });
+}
+function occTitle(o) { return o.live ? `${o.name}, c’est maintenant` : `${o.name} ${inDays(o.days)}`; }
+function occWhen(o) { return o.live ? (o.left <= 0 ? 'dernier jour' : `en ce moment, encore ${o.left + 1} jours`) : inDays(o.days); }
 function season(d) { const m = toDate(d || iso(Date.now())).getMonth(); return m === 11 || m < 2 ? 'hiver' : m < 5 ? 'printemps' : m < 8 ? 'ete' : 'automne'; }
 function inDays(n) { return n === 0 ? 'aujourd’hui' : n === 1 ? 'demain' : `dans ${n} jours`; }
 
@@ -402,6 +459,7 @@ function checkContent(o) {
   return out;
 }
 
+const URSSAF_YEAR = 2026;
 const URSSAF = {
   vente: { label: 'Vente de marchandises ou restauration', rate: 12.3, vl: 1, ceiling: 203100, tva: 85000 },
   services: { label: 'Prestations de services, artisan ou commerçant', rate: 21.2, vl: 1.7, ceiling: 83600, tva: 37500 },
@@ -467,7 +525,7 @@ function parseContact(t) {
 
 function dailyIdeas() {
   const out = [], today = iso(Date.now()), d = new Date().getDay(), occ = currentOccasion();
-  if (occ) out.push({ t: `${occ.name} ${inDays(occ.days)}`, w: 'Préparez une séquence spéciale tant qu’il est temps.', h: `#/stories?type=Occasion` });
+  if (occ) out.push({ t: occTitle(occ), w: 'Préparez une séquence spéciale tant qu’il est temps.', h: `#/stories?type=Occasion` });
   const happy = st.clients.filter(c => c.satisfied && !c.storyDone).slice(0, 1)[0];
   if (happy) out.push({ t: `Story avis avec ${firstName(happy.name)}`, w: 'Un client satisfait, c’est la meilleure preuve.', h: `#/stories?type=Preuve&subj=${encodeURIComponent(firstName(happy.name))}` });
   const per = primaryPersona();

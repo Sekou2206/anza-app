@@ -29,7 +29,8 @@ function firstKey(name: string): string | undefined {
   }
 }
 
-type Payload = { model: string; max_tokens: number; system: string; messages: { role: string; content: unknown }[]; tools?: { name: string; description?: string; input_schema: unknown }[] };
+type Tool = { name: string; description?: string; input_schema?: unknown; type?: string; max_uses?: number };
+type Payload = { model: string; max_tokens: number; system: string; messages: { role: string; content: unknown }[]; tools?: Tool[] };
 type Result = { ok: boolean; data?: unknown; error?: string; usage?: { input_tokens?: number; output_tokens?: number } };
 
 async function callAnthropic(key: string, p: Payload): Promise<Result> {
@@ -44,7 +45,7 @@ async function callAnthropic(key: string, p: Payload): Promise<Result> {
 }
 
 async function callOpenAICompatible(provider: string, base: string, key: string, p: Payload): Promise<Result> {
-  const tool = p.tools?.[0];
+  const tool = p.tools?.find((t) => !t.type);
   const messages = [
     { role: "system", content: p.system },
     ...p.messages.map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: typeof m.content === "string" ? m.content : JSON.stringify(m.content) })),
@@ -110,7 +111,14 @@ Deno.serve(async (req) => {
     if (mfaOk === false) return json({ error: "mfa" }, 403);
     const { data: row } = await admin.from("anza_state").select("plan").eq("user_id", user.id).maybeSingle();
     const allowed = (Deno.env.get("NIA_PLANS") ?? "magasin").split(",").map((s) => s.trim());
-    if (!row || !allowed.includes(row.plan)) return json({ error: "plan" }, 403);
+    let plan = row?.plan ?? "";
+    if (!allowed.includes(plan)) {
+      const asUser = createClient(url, anon, { auth: { persistSession: false }, global: { headers: { Authorization: "Bearer " + token } } });
+      const { data: ws } = await asUser.rpc("my_workspace");
+      const w = Array.isArray(ws) ? ws[0] : ws;
+      if (w && w.ws_id && w.ws_id !== user.id) plan = w.ws_plan ?? plan;
+    }
+    if (!allowed.includes(plan)) return json({ error: "plan" }, 403);
 
     const limit = Number(Deno.env.get("NIA_DAILY_LIMIT") ?? "150");
     const since = new Date(Date.now() - 86400000).toISOString();
@@ -126,7 +134,19 @@ Deno.serve(async (req) => {
       system: String(body.system ?? "").slice(0, 60000),
       messages,
     };
-    if (Array.isArray(body.tools)) payload.tools = body.tools.slice(0, 4);
+    const task = String(body.task ?? "").slice(0, 40);
+    if (Array.isArray(body.tools)) {
+      const web = task === "trends" && provider === "anthropic" && Deno.env.get("NIA_WEB_SEARCH") !== "off";
+      payload.tools = body.tools.slice(0, 4).flatMap((t: Tool) => {
+        if (!t || typeof t !== "object") return [];
+        if (t.type) return web && String(t.type).startsWith("web_search") ? [{ type: "web_search_20250305", name: "web_search", max_uses: 4 }] : [];
+        return t.name && t.input_schema ? [{ name: String(t.name).slice(0, 64), description: String(t.description ?? "").slice(0, 1000), input_schema: t.input_schema }] : [];
+      });
+    }
+    if (task === "trends") {
+      const { count: tc } = await admin.from("ai_usage").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("task", "trends").gte("created_at", since);
+      if ((tc ?? 0) >= 4) return json({ error: "limit" }, 429);
+    }
 
     const res = provider === "anthropic"
       ? await callAnthropic(key, payload)
@@ -134,7 +154,7 @@ Deno.serve(async (req) => {
 
     await admin.from("ai_usage").insert({
       user_id: user.id,
-      task: String(body.task ?? "").slice(0, 40),
+      task,
       input_tokens: res.usage?.input_tokens ?? null,
       output_tokens: res.usage?.output_tokens ?? null,
       ok: res.ok,

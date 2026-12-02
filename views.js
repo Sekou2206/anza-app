@@ -522,7 +522,7 @@ const autoTried = {};
 
 VIEWS.ia = () => {
   if (!has(3)) return lockView(3, 'Votre IA personnelle est dans le Magasin', 'Une IA entraînée sur votre activité, vos réponses à Nia et les résultats de vos publications. Plus personnalisée chaque mois, avec une équipe humaine derrière.');
-  const pct = personalization(), ang = bestAngle(), a = st.ai, sample = followMessage('prospect', { name: 'Camille Martin' });
+  const pct = personalization(), ang = bestAngle(), a = st.ai, sample = followMessage('prospect', { name: (st.clients.find(c => c.status === 'prospect') || st.clients[0] || { name: 'Camille Martin' }).name });
   const deg = pct * 3.6;
   return `<div class="head"><div><p class="kick">Magasin</p><h1>Mon IA personnelle</h1><p>Elle apprend de chaque réponse à Nia et de chaque publication. Plus vous l’utilisez, plus elle écrit comme vous.</p></div>${aiBadge()}</div>
   ${aiOn() ? '' : `<div class="card" style="margin-bottom:16px">${connectBox('home')}</div>`}
@@ -548,7 +548,7 @@ function suggestions() {
     ['Samedi', 'Une story offre avec vos créneaux de la semaine suivante.']
   ];
 }
-I.aiSlide = el => { st.ai[el.dataset.k] = +el.value; $('#sv-' + el.dataset.k).textContent = el.value; $('#ai-sample').textContent = followMessage('prospect', { name: 'Camille Martin' }); save(); };
+I.aiSlide = el => { st.ai[el.dataset.k] = +el.value; $('#sv-' + el.dataset.k).textContent = el.value; $('#ai-sample').textContent = followMessage('prospect', { name: (st.clients.find(c => c.status === 'prospect') || st.clients[0] || { name: 'Camille Martin' }).name }); save(); };
 C.perf = el => { const p = st.perf.find(x => x.id === el.dataset.id); p[el.dataset.k] = +el.value || 0; save(); refresh(); };
 A.perfAdd = () => modal('Ajouter une publication', `<div class="form"><div class="field"><label for="pf-t">Titre</label><input id="pf-t"></div><div class="grid g2"><div class="field"><label for="pf-y">Type</label><select id="pf-y"><option>Story</option><option>Carrousel</option><option>Post LinkedIn</option></select></div><div class="field"><label for="pf-a">Angle</label><select id="pf-a">${[...ANGLES, 'Coulisses', 'Avant après'].map(a => `<option>${a}</option>`).join('')}</select></div></div><div class="grid g2"><div class="field"><label for="pf-v">Vues</label><input id="pf-v" type="number" value="0"></div><div class="field"><label for="pf-m">Messages</label><input id="pf-m" type="number" value="0"></div></div><div class="btns" style="justify-content:flex-end"><button class="btn sec" data-a="close">Annuler</button><button class="btn pri" data-a="perfSave">Ajouter</button></div></div>`);
 A.perfSave = () => { st.perf.push({ id: uid(), date: iso(Date.now()), title: val('pf-t') || 'Publication', type: val('pf-y'), angle: val('pf-a'), views: +val('pf-v') || 0, messages: +val('pf-m') || 0 }); save(); closeModal(); refresh(); };
